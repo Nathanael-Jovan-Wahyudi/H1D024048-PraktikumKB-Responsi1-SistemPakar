@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GachaProfile - Kenali Profil Gachamu</title>
+    <style>
+        :root {
+            --bg: #f4f7fb;
+            --card: #ffffff;
+            --text: #1f2937;
+            --muted: #6b7280;
+            --accent: #2563eb;
+            --accent-dark: #1d4ed8;
+            --border: #dbe3ef;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            font-family: Arial, Helvetica, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .card {
+            width: 100%;
+            max-width: 760px;
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 28px;
+        }
+
+        h1 {
+            margin-top: 0;
+            margin-bottom: 10px;
+            font-size: 30px;
+        }
+
+        p {
+            margin-top: 0;
+            color: var(--muted);
+            font-size: 16px;
+        }
+
+        .hidden { display: none; }
+
+        .center { text-align: center; }
+
+        button {
+            border: none;
+            border-radius: 10px;
+            background: var(--accent);
+            color: #fff;
+            font-weight: 700;
+            font-size: 16px;
+            padding: 12px 22px;
+            cursor: pointer;
+        }
+
+        button:hover { background: var(--accent-dark); }
+
+        .actions {
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+            margin-top: 18px;
+        }
+
+        .question-text {
+            font-size: 24px;
+            color: var(--text);
+            margin: 18px 0;
+            min-height: 74px;
+        }
+
+        progress {
+            width: 100%;
+            height: 16px;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 6px 12px;
+            border-radius: 999px;
+            color: #fff;
+            font-weight: 700;
+            margin-bottom: 14px;
+        }
+
+        ul {
+            margin-top: 6px;
+            color: var(--text);
+        }
+
+        .result-title {
+            font-size: 34px;
+            margin: 0 0 8px;
+            font-weight: 800;
+        }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <section id="intro-screen">
+            <h1>GachaProfile - Kenali Profil Gachamu</h1>
+            <p>Sistem pakar ini menganalisis kebiasaan bermain dan pola top-up kamu melalui pertanyaan Ya/Tidak.</p>
+            <p>Hasil akhir menampilkan tipe pemain, tingkat risiko finansial, dampak powercreep, dan rekomendasi praktis.</p>
+            <div class="center">
+                <button id="start-btn">Mulai</button>
+            </div>
+        </section>
+
+        <section id="question-screen" class="hidden">
+            <p id="question-counter">Pertanyaan 1 dari 15</p>
+            <progress id="progress" value="1" max="15"></progress>
+            <div class="question-text" id="question-text"></div>
+            <div class="actions">
+                <button id="yes-btn">Ya</button>
+                <button id="no-btn">Tidak</button>
+            </div>
+        </section>
+
+        <section id="result-screen" class="hidden">
+            <div class="result-title" id="result-profile"></div>
+            <div class="badge" id="result-risk"></div>
+            <p id="result-description"></p>
+            <p id="result-powercreep"></p>
+            <h3>Rekomendasi</h3>
+            <ul id="result-recommendations"></ul>
+            <div class="center" style="margin-top:18px;">
+                <button id="restart-btn">Ulangi</button>
+            </div>
+        </section>
+    </div>
+
+    <script>
+        const introScreen = document.getElementById("intro-screen");
+        const questionScreen = document.getElementById("question-screen");
+        const resultScreen = document.getElementById("result-screen");
+
+        const questionCounter = document.getElementById("question-counter");
+        const questionText = document.getElementById("question-text");
+        const progressBar = document.getElementById("progress");
+
+        const resultProfile = document.getElementById("result-profile");
+        const resultRisk = document.getElementById("result-risk");
+        const resultDescription = document.getElementById("result-description");
+        const resultPowercreep = document.getElementById("result-powercreep");
+        const resultRecommendations = document.getElementById("result-recommendations");
+
+        let currentQuestionId = null;
+
+        function showScreen(name) {
+            introScreen.classList.add("hidden");
+            questionScreen.classList.add("hidden");
+            resultScreen.classList.add("hidden");
+
+            if (name === "intro") introScreen.classList.remove("hidden");
+            if (name === "question") questionScreen.classList.remove("hidden");
+            if (name === "result") resultScreen.classList.remove("hidden");
+        }
+
+        function renderQuestion(data) {
+            currentQuestionId = data.id;
+            questionCounter.textContent = `Pertanyaan ${data.nomor} dari ${data.total}`;
+            questionText.textContent = data.pertanyaan;
+            progressBar.max = data.total;
+            progressBar.value = data.nomor;
+            showScreen("question");
+        }
+
+        function renderResult(data) {
+            resultProfile.textContent = `${data.profil} ${data.emoji}`;
+            resultRisk.textContent = `Risiko Finansial: ${data.risiko}`;
+            resultRisk.style.background = data.warna_risiko;
+            resultDescription.textContent = data.deskripsi;
+            resultPowercreep.textContent = `Dampak Powercreep: ${data.powercreep_dampak}`;
+
+            resultRecommendations.innerHTML = "";
+            data.rekomendasi.forEach((item) => {
+                const li = document.createElement("li");
+                li.textContent = item;
+                resultRecommendations.appendChild(li);
+            });
+
+            showScreen("result");
+        }
+
+        async function fetchQuestion() {
+            const response = await fetch("/question");
+            const data = await response.json();
+            if (data.selesai) {
+                renderResult(data);
+                return;
+            }
+            renderQuestion(data);
+        }
+
+        async function sendAnswer(answer) {
+            const response = await fetch("/answer", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ question_id: currentQuestionId, answer: answer }),
+            });
+            const data = await response.json();
+            if (data.selesai) {
+                renderResult(data);
+                return;
+            }
+            renderQuestion(data);
+        }
+
+        document.getElementById("start-btn").addEventListener("click", async () => {
+            await fetch("/restart");
+            await fetchQuestion();
+        });
+
+        document.getElementById("yes-btn").addEventListener("click", () => sendAnswer(true));
+        document.getElementById("no-btn").addEventListener("click", () => sendAnswer(false));
+
+        document.getElementById("restart-btn").addEventListener("click", async () => {
+            await fetch("/restart");
+            showScreen("intro");
+        });
+    </script>
+</body>
+</html>
